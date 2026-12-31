@@ -1,4 +1,4 @@
-"""Hugging Face Spaces (Free Gradio SDK) entrypoint for visual-diff-sync.
+"""Hugging Face Spaces (Free Gradio / ZeroGPU SDK) entrypoint for visual-diff-sync.
 
 Mounts a lightweight Gradio companion at /gradio while serving the full
 custom FastAPI v3 SaaS application (all 6 views, WebSockets, SQLite history,
@@ -11,6 +11,18 @@ import os
 
 # Default to persistent local on-disk Qdrant inside HF Spaces unless overridden by Secrets.
 os.environ.setdefault("QDRANT_MODE", "local")
+
+# Register a lightweight @spaces.GPU hook when running on Hugging Face ZeroGPU Spaces
+# (ZeroGPU requires at least one @spaces.GPU-decorated function during startup).
+try:
+    import spaces
+
+    @spaces.GPU(duration=30)
+    def _zerogpu_health_probe() -> str:
+        return "ZeroGPU ready"
+
+except ImportError:
+    pass
 
 import gradio as gr
 import uvicorn
