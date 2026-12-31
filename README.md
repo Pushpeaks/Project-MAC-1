@@ -3,8 +3,9 @@ title: Visual Diff Sync
 emoji: 🔍
 colorFrom: blue
 colorTo: green
-sdk: docker
-app_port: 7860
+sdk: gradio
+sdk_version: 6.8.0
+app_file: hf_app.py
 pinned: false
 short_description: Incremental vision RAG with OpenCV SSIM, EasyOCR & Qdrant
 ---
