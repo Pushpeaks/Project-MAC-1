@@ -20,7 +20,8 @@ _POINT_ID_NAMESPACE = uuid.UUID("9f3d2a4e-6c8b-4f1a-b2d7-3e5c1a8f0b64")
 
 def deterministic_point_id(file_name: str, region_id: str) -> str:
     """Return a deterministic UUIDv5 string for a slide/page region."""
-    normalized = f"{file_name.replace('\\', '/')}::{region_id}"
+    clean_name = file_name.replace("\\", "/")
+    normalized = f"{clean_name}::{region_id}"
     return str(uuid.uuid5(_POINT_ID_NAMESPACE, normalized))
 
 
