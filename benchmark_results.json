@@ -1,0 +1,28 @@
+{
+  "slides_total": 10,
+  "slides_edited": 2,
+  "slides_detected_changed": 2,
+  "baseline": {
+    "ocr_ms": 71991.18,
+    "embed_ms": 527.83,
+    "total_ms": 72519.01,
+    "chunks_embedded": 10,
+    "estimated_tokens": 692,
+    "estimated_api_cost_usd": 1.4e-05
+  },
+  "visual_diff": {
+    "diff_ms": 2448.76,
+    "ocr_ms": 1311.26,
+    "sync_ms": 101.8,
+    "total_ms": 3861.83,
+    "chunks_embedded": 2,
+    "estimated_tokens": 26,
+    "estimated_api_cost_usd": 1e-06
+  },
+  "savings": {
+    "ocr_time_reduction_pct": 98.2,
+    "total_time_reduction_pct": 94.7,
+    "chunk_reduction_pct": 80.0,
+    "token_reduction_pct": 96.2
+  }
+}

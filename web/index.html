@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>visual-diff-sync — Incremental Vision RAG Platform</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left SaaS Navigation Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="logo-dot"></div>
+        <div>
+          <div class="brand-title">visual-diff-sync</div>
+          <div class="brand-sub">Vision RAG Platform v3</div>
+        </div>
+      </div>
+
+      <nav class="side-nav">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">◈</span> Overview &amp; Analytics
+        </button>
+        <button class="nav-item" data-view="library">
+          <span class="nav-icon">◫</span> Document Library
+        </button>
+        <button class="nav-item" data-view="lab">
+          <span class="nav-icon">◎</span> Live Diff Lab
+        </button>
+        <button class="nav-item" data-view="chat">
+          <span class="nav-icon">✦</span> AI Assistant (RAG)
+        </button>
+        <button class="nav-item" data-view="logs">
+          <span class="nav-icon">⟠</span> Live Logs &amp; Queue
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span class="nav-icon">⚙</span> Settings
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-row">
+          <span class="status-label">Qdrant</span>
+          <span id="qdrant-badge" class="badge badge-warn">connecting</span>
+        </div>
+        <div class="status-row">
+          <span class="status-label">WebSocket</span>
+          <span id="ws-badge" class="badge badge-neutral">connecting</span>
+        </div>
+        <div class="status-row">
+          <span class="status-label">Vectors</span>
+          <span id="points-badge" class="badge badge-neutral">0 pts</span>
+        </div>
+        <button id="reset-btn" class="btn btn-ghost btn-full" title="Clear documents, snapshots, vectors, and chat">
+          Reset Workspace
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title" class="page-title">Overview &amp; Analytics</h1>
+          <div id="page-sub" class="page-sub">Real-time incremental indexing telemetry, cumulative savings &amp; benchmark proof</div>
+        </div>
+        <div class="topbar-actions">
+          <button id="watcher-toggle-btn" class="btn btn-secondary">Start Watcher</button>
+          <button id="quick-upload-btn" class="btn btn-primary">+ Upload Document</button>
+          <input type="file" id="quick-upload-input" accept="image/*,.pdf,.pptx" hidden />
+        </div>
+      </header>
+
+      <div class="content-wrap">
+        <!-- Global Toast -->
+        <div id="toast-container" class="toast-container"></div>
+
+        <!-- VIEW 1: OVERVIEW & ANALYTICS -->
+        <section id="view-dashboard" class="view active">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Managed Documents</div>
+              <div class="kpi-value accent-sky" id="kpi-docs">0</div>
+              <div class="kpi-sub" id="kpi-docs-sub">Indexed images, PDFs &amp; PPTXs</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Total OCR Time Saved</div>
+              <div class="kpi-value accent-emerald" id="kpi-saved">0.0s</div>
+              <div class="kpi-sub" id="kpi-saved-sub">vs. full-page CPU re-indexing</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Incremental Edits Synced</div>
+              <div class="kpi-value accent-violet" id="kpi-edits">0</div>
+              <div class="kpi-sub" id="kpi-skips-sub">0 noise saves skipped</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Benchmark OCR Speedup</div>
+              <div class="kpi-value accent-amber" id="kpi-bench">—</div>
+              <div class="kpi-sub" id="kpi-bench-sub">10-slide reproducible run</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <section class="panel">
+              <div class="panel-header">
+                <h2>10-Slide Benchmark Proof</h2>
+                <span class="view-meta" id="bench-subtitle">Full Re-index Baseline vs. Visual Diff Pipeline</span>
+              </div>
+              <div id="bench-bars" class="bench-bars"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Recent Sync Audit Log</h2>
+                <div class="inline-actions">
+                  <a class="btn btn-ghost btn-sm" href="/api/history/export?format=csv">Export CSV</a>
+                  <a class="btn btn-ghost btn-sm" href="/api/history/export?format=json">Export JSON</a>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>File</th>
+                      <th>Ver</th>
+                      <th>Event</th>
+                      <th>SSIM</th>
+                      <th>Saved</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recent-history-tbody">
+                    <tr><td colspan="5" class="empty-cell">No sync events yet. Upload a document or seed sample slides.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- VIEW 2: DOCUMENT LIBRARY -->
+        <section id="view-library" class="view">
+          <div class="panel library-toolbar">
+            <div class="upload-drop" id="dropzone">
+              <div>
+                <strong>Upload Slides, PDFs, or PPTX Decks</strong>
+                <div class="view-meta">Drop files here — uploading the same filename automatically runs visual diff v2 vs. v1!</div>
+              </div>
+              <div class="inline-actions">
+                <button id="seed-demo-btn" class="btn btn-secondary">Load 3 Sample Slides</button>
+                <label class="btn btn-primary" style="cursor:pointer">
+                  Choose File
+                  <input type="file" id="library-file-input" accept="image/*,.pdf,.pptx" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div id="library-grid" class="library-grid">
+            <div class="empty-state">Your library is empty. Click <strong>Load 3 Sample Slides</strong> or upload an image / PDF / PPTX.</div>
+          </div>
+
+          <!-- Document Detail Drawer -->
+          <div id="doc-detail-panel" class="panel hidden" style="margin-top:18px">
+            <div class="panel-header">
+              <h2 id="detail-title">Document Details</h2>
+              <button id="close-detail-btn" class="btn btn-ghost btn-sm">Close</button>
+            </div>
+            <div class="grid-2">
+              <div>
+                <div class="sub-head">Latest Snapshot vs. ROI Diff Overlay</div>
+                <div class="detail-images">
+                  <img id="detail-preview-img" alt="Preview" />
+                  <img id="detail-diff-img" alt="Latest Diff" class="hidden" />
+                </div>
+                <div id="detail-diff-note" class="view-meta" style="margin-top:8px"></div>
+              </div>
+              <div>
+                <div class="sub-head">Indexed Qdrant Chunks</div>
+                <div id="detail-chunks" class="chunk-list"></div>
+                <div class="sub-head" style="margin-top:14px">Version History</div>
+                <div id="detail-history" class="history-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: LIVE DIFF LAB -->
+        <section id="view-lab" class="view">
+          <div class="lab-grid">
+            <aside class="panel controls-panel">
+              <div class="panel-header"><h2>1. Scenario</h2></div>
+              <div class="preset-grid">
+                <button class="preset-btn active" data-preset="edited_slide">
+                  <span class="preset-title">Single-Line Edit</span>
+                  <span class="preset-desc">slide_01 · SSIM ≈ 0.9890</span>
+                </button>
+                <button class="preset-btn" data-preset="edited_slide_2">
+                  <span class="preset-title">Second Edited Slide</span>
+                  <span class="preset-desc">slide_02 · 1.6% area changed</span>
+                </button>
+                <button class="preset-btn" data-preset="unchanged_slide">
+                  <span class="preset-title">Identical Re-save</span>
+                  <span class="preset-desc">slide_03 · Should SKIP</span>
+                </button>
+                <button class="preset-btn" data-preset="jpeg_noise">
+                  <span class="preset-title">JPEG Noise Test (Q88)</span>
+                  <span class="preset-desc">Blur + morph open filter</span>
+                </button>
+                <button class="preset-btn" data-preset="shifted_slide">
+                  <span class="preset-title">Vertical Shift (+24px)</span>
+                  <span class="preset-desc">ORB shift-tolerant alignment</span>
+                </button>
+              </div>
+
+              <div class="divider"></div>
+              <details class="upload-details">
+                <summary>Compare custom v1 &amp; v2 images</summary>
+                <div class="upload-box">
+                  <label class="file-label"><span>Previous (v1)</span><input type="file" id="old-file" accept="image/*" /></label>
+                  <label class="file-label"><span>Updated (v2)</span><input type="file" id="new-file" accept="image/*" /></label>
+                  <label class="text-label"><span>Filename</span><input type="text" id="custom-filename" placeholder="my_slide.png" /></label>
+                </div>
+              </details>
+
+              <div class="divider"></div>
+              <div class="panel-header">
+                <h2>2. Tuning</h2>
+                <button id="defaults-btn" class="link-btn">Reset</button>
+              </div>
+
+              <div class="slider-group">
+                <label><span>SSIM Fast-Path</span><code id="val-ssim">0.999</code></label>
+                <input type="range" id="sl-ssim" min="0.950" max="1.000" step="0.001" value="0.999" />
+                <div class="slider-hint">Try <strong>0.980</strong> to reproduce the single-line bug!</div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-group">
+                  <label><span>Diff Thresh</span><code id="val-diff-bin">35</code></label>
+                  <input type="range" id="sl-diff-bin" min="5" max="120" step="1" value="35" />
+                </div>
+                <div class="slider-group">
+                  <label><span>Min Area</span><code id="val-min-area">120</code></label>
+                  <input type="range" id="sl-min-area" min="20" max="1000" step="20" value="120" />
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-group">
+                  <label><span>Blur</span><code id="val-blur">5</code></label>
+                  <input type="range" id="sl-blur" min="1" max="11" step="2" value="5" />
+                </div>
+                <div class="slider-group">
+                  <label><span>Morph</span><code id="val-morph">3</code></label>
+                  <input type="range" id="sl-morph" min="1" max="9" step="2" value="3" />
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-group">
+                  <label><span>Merge X</span><code id="val-merge-x">28</code></label>
+                  <input type="range" id="sl-merge-x" min="0" max="80" step="2" value="28" />
+                </div>
+                <div class="slider-group">
+                  <label><span>Merge Y</span><code id="val-merge-y">18</code></label>
+                  <input type="range" id="sl-merge-y" min="0" max="60" step="2" value="18" />
+                </div>
+              </div>
+              <div class="slider-group">
+                <label><span>Crop Pad (px)</span><code id="val-crop-pad">12</code></label>
+                <input type="range" id="sl-crop-pad" min="0" max="40" step="2" value="12" />
+              </div>
+
+              <div class="toggle-group">
+                <label class="toggle-label"><input type="checkbox" id="chk-shift" checked /><span>Shift-Tolerant Alignment (ORB)</span></label>
+                <label class="toggle-label"><input type="checkbox" id="chk-layout" checked /><span>Initial Layout Chunking</span></label>
+              </div>
+
+              <div class="action-stack">
+                <button id="preview-btn" class="btn btn-secondary">Preview Diff (Fast)</button>
+                <button id="sync-btn" class="btn btn-primary">Run Full Sync (OCR + Qdrant)</button>
+                <button id="queue-btn" class="btn btn-ghost">Enqueue Background Job</button>
+              </div>
+              <div id="run-status" class="run-status">Ready.</div>
+            </aside>
+
+            <div class="results-col">
+              <section class="panel pipeline-strip">
+                <div class="pipe-step" data-step="snapshot"><div class="pipe-num">1</div><div><div class="pipe-name">Snapshot</div><div class="pipe-meta" id="st-snapshot">—</div></div></div>
+                <div class="pipe-arrow">→</div>
+                <div class="pipe-step" data-step="ssim"><div class="pipe-num">2</div><div><div class="pipe-name">Align + SSIM</div><div class="pipe-meta" id="st-ssim">—</div></div></div>
+                <div class="pipe-arrow">→</div>
+                <div class="pipe-step" data-step="roi"><div class="pipe-num">3</div><div><div class="pipe-name">Merge &amp; Crop</div><div class="pipe-meta" id="st-roi">—</div></div></div>
+                <div class="pipe-arrow">→</div>
+                <div class="pipe-step" data-step="ocr"><div class="pipe-num">4</div><div><div class="pipe-name">EasyOCR</div><div class="pipe-meta" id="st-ocr">—</div></div></div>
+                <div class="pipe-arrow">→</div>
+                <div class="pipe-step" data-step="qdrant"><div class="pipe-num">5</div><div><div class="pipe-name">Qdrant Sync</div><div class="pipe-meta" id="st-qdrant">—</div></div></div>
+              </section>
+
+              <div id="result-banner" class="result-banner hidden"></div>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <h2 id="viewer-title">Visual Comparison</h2>
+                  <span class="view-meta" id="viewer-meta"></span>
+                </div>
+                <div class="image-grid-3">
+                  <div class="img-card"><div class="img-card-label">Previous (v1)</div><div class="img-wrap"><img id="img-old" alt="v1" /><div class="img-placeholder" id="ph-old">No image</div></div></div>
+                  <div class="img-card"><div class="img-card-label">Updated (v2)</div><div class="img-wrap"><img id="img-new" alt="v2" /><div class="img-placeholder" id="ph-new">No image</div></div></div>
+                  <div class="img-card highlight"><div class="img-card-label">Detected ROI Overlay</div><div class="img-wrap"><img id="img-overlay" alt="diff" /><div class="img-placeholder" id="ph-overlay">Run diff</div></div></div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <h2>Cropped Patches Sent to EasyOCR</h2>
+                  <span class="view-meta" id="roi-count-label">0 regions</span>
+                </div>
+                <div id="roi-list" class="roi-list">
+                  <div class="empty-state">Run a diff or sync to inspect cropped ROIs.</div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: AI ASSISTANT (CONVERSATIONAL RAG) -->
+        <section id="view-chat" class="view">
+          <div class="panel chat-shell">
+            <div class="panel-header">
+              <div class="inline-actions">
+                <h2>Ask AI (Grounded RAG)</h2>
+                <select id="chat-scope" class="select-input">
+                  <option value="all">All indexed documents</option>
+                </select>
+              </div>
+              <div class="inline-actions">
+                <code id="rag-provider-pill">provider: auto</code>
+                <button id="clear-chat-btn" class="btn btn-ghost btn-sm">Clear Chat</button>
+              </div>
+            </div>
+
+            <div id="chat-messages" class="chat-messages">
+              <div class="empty-state">Ask anything about your synced slides, PDFs, or PPTX decks. Every answer is grounded with inline citations.</div>
+            </div>
+
+            <form id="ask-form" class="chat-input-bar">
+              <input type="text" id="ask-input" placeholder='e.g. "What is the updated latency target?" or "Summarize slide 1"' />
+              <button type="submit" class="btn btn-primary">Send</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- VIEW 5: LIVE LOGS & WORKER QUEUE -->
+        <section id="view-logs" class="view">
+          <div class="grid-2">
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Live WebSocket Sync Logs</h2>
+                <span id="watcher-badge" class="badge badge-neutral">Watcher: stopped</span>
+              </div>
+              <div id="ws-console" class="ws-console"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Background Worker Queue</h2>
+                <div class="inline-actions">
+                  <code id="queue-backend-label">backend: thread</code>
+                  <button id="refresh-jobs-btn" class="btn btn-ghost btn-sm">Refresh</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Job ID</th><th>Kind</th><th>Target</th><th>Status</th><th>Time</th></tr></thead>
+                  <tbody id="jobs-tbody"><tr><td colspan="5" class="empty-cell">No jobs queued yet.</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- VIEW 6: SETTINGS -->
+        <section id="view-settings" class="view">
+          <form id="settings-form" class="panel settings-panel">
+            <div class="panel-header">
+              <h2>Runtime Application Settings</h2>
+              <span class="view-meta">Saved persistently in SQLite (<code>.cache/app_state.db</code>)</span>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <div class="sub-head">Visual Diff &amp; Indexing Defaults</div>
+                <div class="form-grid">
+                  <label class="text-label"><span>SSIM Fast-Path</span><input type="number" step="0.001" id="set-ssim" /></label>
+                  <label class="text-label"><span>Diff Binary Threshold</span><input type="number" id="set-diff-bin" /></label>
+                  <label class="text-label"><span>Min Contour Area (px²)</span><input type="number" id="set-min-area" /></label>
+                  <label class="text-label"><span>Gaussian Blur Kernel</span><input type="number" step="2" id="set-blur" /></label>
+                  <label class="text-label"><span>Morph Open Kernel</span><input type="number" step="2" id="set-morph" /></label>
+                  <label class="text-label"><span>Debounce (seconds)</span><input type="number" step="0.1" id="set-debounce" /></label>
+                </div>
+                <div class="toggle-group" style="margin-top:12px">
+                  <label class="toggle-label"><input type="checkbox" id="set-shift" /><span>Enable ORB Shift-Tolerant Alignment</span></label>
+                  <label class="toggle-label"><input type="checkbox" id="set-layout" /><span>Enable Initial Layout Chunking on [NEW]</span></label>
+                </div>
+              </div>
+
+              <div>
+                <div class="sub-head">LLM / RAG Answer Provider</div>
+                <div class="form-grid-1">
+                  <label class="text-label">
+                    <span>Provider</span>
+                    <select id="set-llm-provider" class="select-input">
+                      <option value="auto">Auto (Gemini → OpenAI → Extractive)</option>
+                      <option value="extractive">Extractive Local (No API Key)</option>
+                      <option value="gemini">Google Gemini</option>
+                      <option value="openai">OpenAI</option>
+                      <option value="ollama">Ollama (Local)</option>
+                    </select>
+                  </label>
+                  <label class="text-label">
+                    <span>Gemini API Key <em id="gemini-key-state" class="key-state"></em></span>
+                    <input type="password" id="set-gemini-key" placeholder="Leave blank to keep existing" />
+                  </label>
+                  <label class="text-label">
+                    <span>OpenAI API Key <em id="openai-key-state" class="key-state"></em></span>
+                    <input type="password" id="set-openai-key" placeholder="Leave blank to keep existing" />
+                  </label>
+                  <label class="text-label">
+                    <span>Ollama URL</span>
+                    <input type="text" id="set-ollama-url" placeholder="http://localhost:11434" />
+                  </label>
+                  <label class="text-label">
+                    <span>Ollama Model</span>
+                    <input type="text" id="set-ollama-model" placeholder="llama3.2" />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-footer">
+              <button type="submit" class="btn btn-primary">Save Settings</button>
+              <span id="settings-save-msg" class="view-meta"></span>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

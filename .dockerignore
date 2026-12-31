@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.git/
+.gitignore
+.env
+.cache/
+benchmark_assets/
+benchmark_results.json
+watched_docs/*
+!watched_docs/.gitkeep
