@@ -11,7 +11,6 @@ import os
 
 # Default to persistent local on-disk Qdrant inside HF Spaces unless overridden by Secrets.
 os.environ.setdefault("QDRANT_MODE", "local")
-os.environ.setdefault("PORT", "7860")
 
 import gradio as gr
 import uvicorn
@@ -31,5 +30,8 @@ with gr.Blocks(title="visual-diff-sync — Gradio Companion") as _companion:
 app = gr.mount_gradio_app(fastapi_app, _companion, path="/gradio")
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "7860"))
+    # On HF Gradio ZeroGPU Spaces, PORT may already be bound by HF's internal proxy (e.g. 7861),
+    # while the public Space entrypoint expects GRADIO_SERVER_PORT (7860).
+    port = int(os.environ.get("GRADIO_SERVER_PORT", "7860"))
+    print(f"[hf_app] Starting uvicorn on 0.0.0.0:{port} (PORT env={os.environ.get('PORT')})", flush=True)
     uvicorn.run(app, host="0.0.0.0", port=port)
