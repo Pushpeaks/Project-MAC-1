@@ -1,3 +1,14 @@
+---
+title: Visual Diff Sync
+emoji: 🔍
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 7860
+pinned: false
+short_description: Incremental vision RAG with OpenCV SSIM, EasyOCR & Qdrant
+---
+
 # visual-diff-sync
 
 An **incremental, vision-based RAG indexing pipeline** for slide decks and document screenshots.

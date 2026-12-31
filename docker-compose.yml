@@ -22,6 +22,7 @@ services:
     ports:
       - "8000:8000" # Interactive Web Demo UI (http://localhost:8000)
     environment:
+      - PORT=8000
       - QDRANT_MODE=docker
       - QDRANT_URL=http://qdrant:6333
       - QUEUE_BACKEND=thread
